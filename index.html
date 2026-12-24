@@ -38,7 +38,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:4px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px #2a0d0c}
 section{scroll-margin-top:100vh}
-main{max-width:1180px;margin:auto;padding:20px max(16px,3vw) 48px}
+main{max-width:1180px;margin:auto;padding:20px max(16px,3vw) 92px}
 .btn{min-height:48px;padding:10px 20px;border-radius:9px;background:var(--sun);color:var(--ink);font-family:var(--head);font-weight:400;font-size:19px;box-shadow:inset 0 2px #ffffff80,inset 0 -5px #0000002b,0 3px 0 #0003}
 .btn:hover{filter:brightness(1.06)}.btn:active{transform:translateY(2px)}
 .btn:disabled{opacity:.45;cursor:default;transform:none}
@@ -135,11 +135,12 @@ label.tick{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:
 
 .install{background:var(--sun);color:var(--ink);border-radius:12px;padding:14px 18px;margin-bottom:20px;font-weight:700}
 .ipad body{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
-.ipad main{padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(48px,env(safe-area-inset-bottom))}
+.ipad main{padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(92px,env(safe-area-inset-bottom))}
 @media(orientation:portrait) and (min-width:681px) and (min-height:900px){#home{min-height:calc(100dvh - 80px);display:grid;align-content:space-evenly}.hero{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.hero>div:first-child{justify-items:center}.hero .menu{width:560px;max-width:100%}#tree{max-height:36vh}}
 
 /* worlds */
-.here{position:sticky;bottom:12px;z-index:3;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;font:400 19px/1.2 var(--head);border:3px solid #fff}.songs{margin:14px 0;padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;overflow-wrap:anywhere}.songs p:empty{display:none}
+#mute{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:20;min-height:48px;min-width:104px;padding:6px 14px;border-radius:24px;background:#fff;color:var(--ink);font:400 17px/1 var(--head);display:flex;gap:8px;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--deep),0 5px 0 3px #0003}#mute svg{width:24px;height:24px}#mute.on{background:var(--sun)}
+.here{position:sticky;bottom:78px;z-index:3;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;font:400 19px/1.2 var(--head);border:3px solid #fff}.songs{margin:14px 0;padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;overflow-wrap:anywhere}.songs p:empty{display:none}
 #world{position:fixed;inset:0;overflow:hidden;z-index:-1}
 #stage{position:absolute;left:50%;bottom:0;width:max(100vw,160vh);height:max(100vh,62.500vw);transform:translateX(-50%)}
 .bg,.weather{position:absolute;inset:0;width:100%;height:100%}.fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99}
@@ -198,6 +199,7 @@ select{width:100%;min-height:46px;border:2px solid #cdb3a5;border-radius:9px;pad
 <div class="card"><p id="lcount"></p><div id="lstars" class="big"></div></div>
 <div class="row"><button class="btn small green" id="lnext" hidden>Next</button><button class="btn small" id="lhint">Hint</button><button class="btn small white" id="lagain">Start over</button></div></div></div></section>
 </main>
+<button id="mute" type="button"></button>
 <script data-own id="gift" type="application/json">{"id":"home","from":"Grandpa","names":[],"openAll":false,"letter":"Dear boys,\n\nA while ago I made you a chess game with brick kings and knights. This Christmas I taught it some new tricks.\n\nNow you can play against me any time, even when I am not there. I will be sleepy at first. When you can beat me, wake me up a little more.\n\nThere are twelve presents too, one for every day until January 5th. Each one is a puzzle, and each one adds to your tree. No peeking!\n\nTake your time, look at the whole board, and shake hands at the end.\n\nLove,\nGrandpa"}</script>
 <script data-own id="engine">/* Chess rules and Grandpa's brain. No dependencies. Works in a page, a worker, or Node.
    Squares are 0x88: rank * 16 + file, with a1 = 0. Pieces are 1-6 (P N B R Q K), plus 8 for black. */
@@ -1113,7 +1115,7 @@ clean.querySelectorAll('script:not([data-own])').forEach(x => x.remove());
 
 /* ---------- saved things ---------- */
 const gift = JSON.parse($('gift').textContent), KEY = 'chess-from-grandpa-' + gift.id;
-let S = { players: null, who: 0, theme: 'xmas', sound: true, coach: true, badges: true, music: true, voice: true, voiceName: '', figs: 'brick', flat: false, level: 0, color: 0, game: null, gift: null };
+let S = { players: null, who: 0, theme: 'xmas', sound: true, coach: true, badges: true, music: true, voice: true, voiceName: '', mute: false, figs: 'brick', flat: false, level: 0, color: 0, game: null, gift: null };
 const load = extra => {
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { }
   if (extra && extra.players) Object.assign(S, extra);
@@ -1145,7 +1147,7 @@ const snap = (at, v = .5) => {
 const audio = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => { }); return ac; };
 const LAND = calm ? 0 : .3;
 function sound(k) {
-  if (!S.sound) return;
+  if (!S.sound || S.mute) return;
   try {
     audio();
     if (k === 'move') { snap(LAND); snap(LAND + .05, .3); }
@@ -1167,12 +1169,12 @@ function sound(k) {
 let held = 0, talking = false;
 const duck = () => Music.duck(talking || Date.now() < held);
 function hold(ms) { held = Date.now() + ms; duck(); setTimeout(duck, ms + 30); }
-function tune() { try { if (S.music && !doc.hidden && !recording) Music.start(audio(), S.theme); else Music.stop(); } catch { } }
+function tune() { try { if (S.music && !S.mute && !doc.hidden && !recording) Music.start(audio(), S.theme); else Music.stop(); } catch { } }
 let recording = null;
 Voice.talk = on => { talking = on; doc.documentElement.classList.toggle('talking', on); try { duck(); } catch { } };
 /* clip: which recording fits. extra: also read the words after the recording, because they matter. */
 async function speak(text, clip, extra) {
-  if (!S.voice || recording) return Voice.hush();
+  if (!S.voice || S.mute || recording) return Voice.hush();
   try {
     if (Voice.clips[clip]) {
       if (clip === 'turn' && Math.random() > .4) return Voice.hush();
@@ -1181,6 +1183,16 @@ async function speak(text, clip, extra) {
     Voice.read(text, S.voiceName);
   } catch { Voice.hush(); }
 }
+/* One button for silence. The separate switches in Settings are left as they were. */
+function mute(on) {
+  if (on !== undefined) S.mute = on;
+  $('mute').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="${S.mute ? 'M16 9l6 6M22 9l-6 6' : 'M16 9q3 3 0 6M18.500 6q6 6 0 12'}" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>${S.mute ? 'Unmute' : 'Mute'}`;
+  $('mute').classList.toggle('on', S.mute);
+  if (on === undefined) return;
+  save();
+  if (on) { Voice.hush(); Music.stop(); ac?.suspend(); } else { try { audio(); } catch { } tune(); sound('star'); }
+}
+$('mute').onclick = () => mute(!S.mute);
 function confetti() {
   if (calm) return;
   FX.confetti(); for (let i = 0; i < 6; i++) FX.firework(undefined, undefined, .2 + i * .45);
@@ -1207,13 +1219,13 @@ function world() {
 }
 /* Tap the scenery and it does something. */
 doc.addEventListener('click', e => {
-  if (S.music && !Music.playing) tune(); else if (ac && ac.state !== 'running') audio();
+  if (S.mute || e.target.closest('#mute')) { /* stay quiet */ } else if (S.music && !Music.playing) tune(); else if (ac && ac.state !== 'running') audio();
   if (e.target.closest('button,a,input,select,textarea,label,dialog,.boardbox,.bubble,.card,.plate,.form') || !e.detail) return;
   const hit = [...$('stage').querySelectorAll('.mv>div')].find(d => { const r = d.getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; });
   if (hit) { sound('poke'); FX.stars(e.clientX, e.clientY, 16); if (!calm) hit.firstElementChild.animate([{ transform: 'none' }, { transform: 'translateY(-26%) rotate(180deg) scale(1.15)' }, { transform: 'rotate(360deg)' }], { duration: 900, easing: 'ease-in-out' }); }
   else { sound('star'); if (S.theme === 'park' || S.theme === 'space') FX.firework(e.clientX, e.clientY); else if (S.theme === 'xmas') { FX.smoke(e.clientX, e.clientY, 8); FX.stars(e.clientX, e.clientY, 6, '#fff'); } else FX.bricks(e.clientX, e.clientY, 9, .8); }
 });
-doc.addEventListener('visibilitychange', () => { if (doc.hidden) { Voice.hush(); Music.stop(); ac?.suspend(); } else if (ac) { audio(); tune(); } });
+doc.addEventListener('visibilitychange', () => { if (doc.hidden) { Voice.hush(); Music.stop(); ac?.suspend(); } else if (ac && !S.mute) { audio(); tune(); } });
 
 /* ---------- pictures ---------- */
 function grandpa(mood = 'happy') {
@@ -1851,19 +1863,20 @@ function addSong() {
     const blob = new Blob([await f.arrayBuffer()], { type: f.type || 'audio/mpeg' }), url = URL.createObjectURL(blob), a = new Audio();
     const ok = await new Promise(r => { a.oncanplay = () => r(true); a.onerror = () => r(false); setTimeout(r, 8000, false); a.src = url; a.load(); }); URL.revokeObjectURL(url);
     if (!ok) return songBox('This device cannot play that file. Songs from a streaming plan are locked. An MP3 or a song you bought should work.');
-    const kept = await Voice.song(k, { name: f.name.replace(/\.\w+$/, '').slice(0, 60), blob }); S.music = true; save(); retune();
+    const kept = await Voice.song(k, { name: f.name.replace(/\.\w+$/, '').slice(0, 60), blob }); S.music = true; mute(false); retune();
     songBox(kept ? 'Saved on this device. It plays without the internet.' : 'It will play now, but this view cannot keep it for next time.');
   };
   i.click();
 }
 function opts() {
   const t = (k, label, on) => `<label class="tick"><input type="checkbox" data-opt="${k}" ${on ? 'checked' : ''}>${esc(label)}</label>`, vs = Voice.list(), cur = Voice.choose(S.voiceName);
-  return ask(`<h2>Sound and settings</h2>${t('music', 'Music', S.music)}${t('sound', 'Sound effects', S.sound)}${t('voice', `${from()} reads aloud`, S.voice)}
+  return ask(`<h2>Sound and settings</h2>${S.mute ? '<p class="note">Everything is muted right now. Tick a sound below, or press Unmute, to hear it again.</p>' : ''}${t('music', 'Music', S.music)}${t('sound', 'Sound effects', S.sound)}${t('voice', `${from()} reads aloud`, S.voice)}
     ${vs.length ? `<label class="big" for="vn" style="margin-top:12px">Reading voice</label><select id="vn">${vs.map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : '<p class="note">This device has no built-in reading voice. Recordings from the workshop still play.</p>'}
     ${t('stand', 'Figures stand up on the board', !S.flat)}${t('badges', 'Show chess symbols on the figures', S.badges)}`, [['ok', 'Done']], d => d.onchange = e => {
     const k = e.target.dataset.opt, on = e.target.checked;
     if (e.target.id === 'vn') { S.voiceName = e.target.value; S.voice && Voice.read('Hello! Shall we play some chess?', S.voiceName); }
     else if (k === 'stand') S.flat = !on; else S[k] = on;
+    if (S.mute && on && ['music', 'sound', 'voice'].includes(k)) mute(false);
     if (k === 'music') tune(); if (k === 'voice' && !on) Voice.hush(); if (k === 'sound') sound('star');
     save(); world(); if (!$('play').hidden) paint(); if (L) $('lboard').className = 'board' + (S.badges ? '' : ' nobadge');
   });
@@ -1907,7 +1920,7 @@ $('opts').onclick = opts;
 if (!calm) setInterval(() => { if (doc.hidden || busy || over) return; if (!$('play').hidden) board.fidget(); else if (L && !L.busy && !L.won) lb.fidget(); }, 3200);
 doc.querySelectorAll('.home').forEach(b => b.onclick = () => location.hash = 'home');
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h !== 'lesson') show(h); else if (!L) show('home'); });
-const start = async data => { load(data); world(); const v = Voice.init(gift.id, gift.voice); show(location.hash.slice(1)); await v; if (Music.own[S.theme] && Music.playing) retune(); if (!$('worlds').hidden) songBox(); if (!$('workshop').hidden) draw.workshop(); };
+const start = async data => { load(data); mute(); world(); const v = Voice.init(gift.id, gift.voice); show(location.hash.slice(1)); await v; if (Music.own[S.theme] && Music.playing) retune(); if (!$('worlds').hidden) songBox(); if (!$('workshop').hidden) draw.workshop(); };
 window.claude?.hot?.snapshot?.(() => S);
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }</script>
