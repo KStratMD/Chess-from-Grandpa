@@ -200,7 +200,7 @@ select{width:100%;min-height:46px;border:2px solid #cdb3a5;border-radius:9px;pad
 <div class="row"><button class="btn small green" id="lnext" hidden>Next</button><button class="btn small" id="lhint">Hint</button><button class="btn small white" id="lagain">Start over</button></div></div></div></section>
 </main>
 <button id="mute" type="button"></button>
-<script data-own id="gift" type="application/json">{"id":"home","from":"Grandpa","names":[],"openAll":false,"letter":"Dear boys,\n\nA while ago I made you a chess game with brick kings and knights. This Christmas I taught it some new tricks.\n\nNow you can play against me any time, even when I am not there. I will be sleepy at first. When you can beat me, wake me up a little more.\n\nThere are twelve presents too, one for every day until January 5th. Each one is a puzzle, and each one adds to your tree. No peeking!\n\nTake your time, look at the whole board, and shake hands at the end.\n\nLove,\nGrandpa"}</script>
+<script data-own id="gift" type="application/json">{"id":"home","from":"Grandpa","names":[],"openAll":false,"letter":"To my favorite grandkids,\n\nA while ago I made you a chess game with Lego pieces. This Christmas I taught it some new tricks.\n\nNow you can play against me any time, even when I am not there. I will be sleepy at first. When you can beat me, wake me up a little more.\n\nThere are twelve presents too, one for every day until January 5th. Each one is a puzzle, and each one adds to your tree. No peeking!\n\nTake your time, look at the whole board, and shake hands at the end.\n\nLove,\nGrandpa"}</script>
 <script data-own id="engine">/* Chess rules and Grandpa's brain. No dependencies. Works in a page, a worker, or Node.
    Squares are 0x88: rank * 16 + file, with a1 = 0. Pieces are 1-6 (P N B R Q K), plus 8 for black. */
 const Chess = (() => {
@@ -1121,6 +1121,8 @@ const load = extra => {
   if (extra && extra.players) Object.assign(S, extra);
   if (!S.players) S.players = (gift.names.length ? gift.names : ['Player 1']).map(fresh);
   for (const p of S.players) p.tour ||= [];
+  // A device that saved the first draft of the letter, unchanged, gets the new one.
+  if (S.gift?.letter === gift.letter.replace('To my favorite grandkids', 'Dear boys').replace('with Lego pieces', 'with brick kings and knights')) delete S.gift.letter;
   if (!WORLDS[S.theme]) S.theme = 'xmas'; if (!FIGURES[S.figs]) S.figs = 'brick';
 };
 const fresh = name => ({ name, gifts: [], school: {}, tasks: [], wins: [0, 0, 0, 0], tour: [] });
@@ -1275,7 +1277,7 @@ function ask(html, buttons = [['ok', 'OK']], ready) {
     let out = null;
     d.onclick = e => { const b = e.target.closest('[data-v]'); if (b) { out = b.dataset.v; d.close(); } };
     d.onclose = () => { d.remove(); res(out); };
-    doc.body.append(d); d.showModal(); ready && ready(d);
+    doc.body.append(d); d.showModal(); d.scrollTop = 0; ready && ready(d); // long messages start at the top
   });
 }
 const askPromo = side => ask(`<h2>What will your pawn become?</h2><div class="promo">${[5, 4, 3, 2].map(p => `<button data-v="${p}"><img src="${pic(p | side)}" alt="">${NAMES[p]}</button>`).join('')}</div>`, []);
@@ -1764,8 +1766,8 @@ const draw = {
     const x = G();
     $('workshop').innerHTML = `<div class="top"><h2>${esc(`${from()}\u2019s workshop`)}</h2><button class="btn small white" data-go="home">Home</button></div><div class="form"><p class="note">Make it yours, then save a gift file. The file is the whole game with your letter inside. It works without the internet on a Windows or Mac computer. For an iPad, use the iPad version, which installs from a web link.</p>
       <label class="big" for="wfrom">What do they call you?</label><input type="text" id="wfrom" maxlength="20" value="${esc(x.from)}">
-      <label class="big" for="wnames">Who is it for?</label><input type="text" id="wnames" value="${esc(x.names.join(', '))}" placeholder="First names, with commas between"><p class="note">Each one gets his own tree, stars and wins.</p>
-      <label class="big" for="wletter">Your letter</label><textarea id="wletter">${esc(x.letter)}</textarea><p class="note">This starts as a draft. Put it in your own words.</p>
+      <label class="big" for="wnames">Who is it for?</label><input type="text" id="wnames" value="${esc(x.names.join(', '))}" placeholder="First names, with commas between"><p class="note">Each one gets their own tree, stars and wins.</p>
+      <label class="big" for="wletter">Your letter</label><textarea id="wletter">${esc(x.letter)}</textarea><p class="note">Change it any way you like.</p>
       <label class="tick"><input type="checkbox" id="wall" ${x.openAll ? 'checked' : ''}>Let them open all twelve presents right away</label>
       <label class="big" style="margin-top:18px">Your own voice</label><p class="note">${canRecord ? 'Record yourself and they will hear you instead of the computer voice. Say these lines, or make up your own.' : 'This view cannot use a microphone. Open the game in a web browser to record.'}</p>
       <div id="lines">${LINES.map(([k, when, eg]) => `<div class="rec" data-line="${k}"><div><b>${when}</b><span>\u201c${eg}\u201d</span></div>${canRecord ? '<button class="btn small" data-rec="go">Record</button>' : ''}<button class="btn small white" data-rec="play" ${Voice.clips[k] ? '' : 'hidden'}>Listen</button><button class="link" data-rec="no" ${Voice.clips[k] ? '' : 'hidden'}>Erase</button></div>`).join('')}</div>
@@ -1790,7 +1792,7 @@ function show(name, lesson) {
 const letter = () => { speak(G().letter, 'letter'); return ask(`<div class="letter">${esc(G().letter)}</div>`, [['ok', 'Thank you!']], d => d.setAttribute('aria-label', 'Letter')).then(() => Voice.hush()); };
 function readShop() {
   const names = [...new Set($('wnames').value.split(',').map(x => x.trim().slice(0, 20)).filter(Boolean))].slice(0, 8);
-  S.gift = { from: $('wfrom').value.trim() || 'Grandpa', names, letter: $('wletter').value, openAll: $('wall').checked };
+  S.gift = { from: $('wfrom').value.trim() || 'Grandpa', names, ...($('wletter').value === gift.letter ? {} : { letter: $('wletter').value }), openAll: $('wall').checked };
   if (names.length) { const old = S.players; S.players = names.map(n => old.find(p => p.name === n) || fresh(n)); S.who = Math.min(S.who, S.players.length - 1); }
   save();
 }
