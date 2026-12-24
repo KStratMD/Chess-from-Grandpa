@@ -139,7 +139,7 @@ label.tick{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:
 @media(orientation:portrait) and (min-width:681px) and (min-height:900px){#home{min-height:calc(100dvh - 80px);display:grid;align-content:space-evenly}.hero{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.hero>div:first-child{justify-items:center}.hero .menu{width:560px;max-width:100%}#tree{max-height:36vh}}
 
 /* worlds */
-.songs{margin:14px 0;padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;overflow-wrap:anywhere}.songs p:empty{display:none}
+.here{position:sticky;bottom:12px;z-index:3;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;font:400 19px/1.2 var(--head);border:3px solid #fff}.songs{margin:14px 0;padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;overflow-wrap:anywhere}.songs p:empty{display:none}
 #world{position:fixed;inset:0;overflow:hidden;z-index:-1}
 #stage{position:absolute;left:50%;bottom:0;width:max(100vw,160vh);height:max(100vh,62.500vw);transform:translateX(-50%)}
 .bg,.weather{position:absolute;inset:0;width:100%;height:100%}.fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99}
@@ -160,7 +160,7 @@ label.tick{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;margin:14px 0 26px}
 .wcard{position:relative;background:#fff;color:var(--ink);border-radius:14px;padding:8px 8px 12px;text-align:left;display:grid;align-content:start;gap:2px;box-shadow:inset 0 -6px #0000001f,0 5px 0 #0003}
 .wcard b{font:400 20px/1.15 var(--head);padding:7px 6px 0}.wcard[data-tour] b,.wcard[data-tour] span{padding-right:44px}.wcard span{padding:0 6px;font-size:15px}.wcard[aria-pressed=true]{background:var(--sun)}
-.wcard i{position:absolute;right:10px;bottom:14px;width:34px}.view{position:relative;aspect-ratio:1.6;overflow:hidden;border-radius:9px;contain:paint}.wcard.shut .view{opacity:.35}.wcard.shut{background:#e9e2dc}
+.wcard i{position:absolute;right:10px;bottom:14px;width:34px}.view{position:relative;aspect-ratio:1.6;overflow:hidden;border-radius:9px;contain:paint}
 .line{display:flex;background:var(--dk);border-radius:9px;padding:10px 6px 4px}.line img{width:25%}.figs{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .cup{width:110px;margin:0 auto 10px;animation:cup .7s cubic-bezier(.3,1.700,.5,1)}@keyframes cup{from{transform:scale(0) rotate(-40deg)}}
 dialog[open]{animation:drop .4s cubic-bezier(.3,1.400,.5,1)}@keyframes drop{from{transform:translateY(-60px) scale(.9);opacity:0}}
@@ -1742,10 +1742,10 @@ const draw = {
   },
   tour() {
     const won = me().tour, at = TOUR.findIndex((_, i) => !won.includes(i));
-    $('tour').innerHTML = `<div class="top"><h2>World Tour</h2><span class="count">${won.length} of 9 trophies</span><button class="btn small white" data-go="home">Home</button></div><p class="plate intro">${esc(gp(at < 0 ? `You beat Grandpa in every world, ${me().name}! Visit any of them again.` : 'Nine worlds, nine battles. Beat Grandpa in one to open the road to the next.'))}</p><div class="cards">${TOUR.map((t, i) => { const open = at < 0 || i <= at; return `<button class="wcard ${open ? '' : 'shut'}" data-tour="${i}" ${open ? '' : 'aria-disabled="true"'}><div class="view">${scene(t.w, 1)}</div><b>${i + 1}. ${WORLDS[t.w].n}</b><span>${open ? t.t : 'Win the stop before this one'}</span><i>${cup(won.includes(i))}</i></button>`; }).join('')}</div>`;
+    $('tour').innerHTML = `<div class="top"><h2>World Tour</h2><span class="count">${won.length} of 9 trophies</span><button class="btn small white" data-go="home">Home</button></div><p class="plate intro">${esc(gp(at < 0 ? `You beat Grandpa in every world, ${me().name}! Visit any of them again.` : 'Nine worlds, nine battles, and a trophy in each. Start anywhere you like. They get harder as the numbers go up.'))}</p><div class="cards">${TOUR.map((t, i) => { return `<button class="wcard" data-tour="${i}"><div class="view">${scene(t.w, 1)}</div><b>${i + 1}. ${WORLDS[t.w].n}</b><span>${t.t}</span><i>${cup(won.includes(i))}</i></button>`; }).join('')}</div>`;
   },
   worlds() {
-    $('worlds').innerHTML = `<div class="top"><h2>Worlds and figures</h2>${S.game && S.game.moves.length && !over ? '<button class="btn small green" data-go="play">Back to my game</button>' : ''}<button class="btn small white" data-go="home">Home</button></div><h3>Pick your figures</h3><div class="cards figs">${Object.entries(FIGURES).map(([k, [n]]) => `<button class="wcard" data-figs="${k}" aria-pressed="${k === S.figs}"><div class="line">${['K', 'N', 'p', 'q'].map(c => `<img src="${figs(k)[c]}" alt="">`).join('')}</div><b>${n}</b></button>`).join('')}</div><h3>Pick your world</h3><div class="plate songs" id="songs"></div><div class="cards">${WK.map(k => `<button class="wcard" data-world="${k}" aria-pressed="${k === S.theme}"><div class="view">${scene(k, 1)}</div><b>${WORLDS[k].n}</b></button>`).join('')}</div>`; songBox();
+    $('worlds').innerHTML = `<div class="top"><h2>Worlds and figures</h2>${S.game && S.game.moves.length && !over ? '<button class="btn small green" data-go="play">Back to my game</button>' : ''}<button class="btn small white" data-go="home">Home</button></div><h3>Pick your figures</h3><div class="cards figs">${Object.entries(FIGURES).map(([k, [n]]) => `<button class="wcard" data-figs="${k}" aria-pressed="${k === S.figs}"><div class="line">${['K', 'N', 'p', 'q'].map(c => `<img src="${figs(k)[c]}" alt="">`).join('')}</div><b>${n}</b></button>`).join('')}</div><h3>Pick your world</h3><div class="plate songs" id="songs"></div><div class="cards">${WK.map(k => `<button class="wcard" data-world="${k}" aria-pressed="${k === S.theme}"><div class="view">${scene(k, 1)}</div><b>${WORLDS[k].n}</b></button>`).join('')}</div><div class="plate here"><p id="here" role="status"></p><button class="btn small" data-do="grandpa">Play here</button></div>`; songBox();
   },
   play() { if (!S.game) return show('home'); if (!g) boot(); else paint(); },
   workshop() {
@@ -1839,6 +1839,7 @@ function openVoice() {
 /* ---------- your own songs ---------- */
 function songBox(note = '') {
   const own = Music.own[S.theme], el = $('songs'); if (!el) return;
+  $('here').textContent = `You are in ${WORLDS[S.theme].n}.`;
   el.innerHTML = `<p><b>Music for ${WORLDS[S.theme].n}:</b> ${own ? esc(own.name) : 'built-in tune'}</p><div class="row"><button class="btn small white" data-do="addSong">Use my own song</button>${own ? '<button class="btn small white" data-do="noSong">Use the built-in tune</button>' : ''}</div><p role="status">${esc(note)}</p>`;
 }
 const retune = () => { Music.stop(); tune(); };
@@ -1883,7 +1884,7 @@ doc.querySelector('main').addEventListener('click', async e => {
   if (d.go) { if (!$('workshop').hidden) readShop(); location.hash === '#' + d.go ? show(d.go) : location.hash = d.go; }
   if (d.do) ACT[d.do]();
   if (d.who) { S.who = +d.who; save(); draw.home(); }
-  if (d.tour) { if (b.classList.contains('shut')) { sound('no'); b.animate([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 250); } else tour(+d.tour); }
+  if (d.tour) tour(+d.tour);
   if (d.world || d.figs) {
     if (d.world) S.theme = d.world; else S.figs = d.figs;
     save(); world(); sound('pop'); const r = b.getBoundingClientRect(); FX.bricks(r.left + r.width / 2, r.top + r.height / 2, 14);
@@ -1911,6 +1912,8 @@ window.claude?.hot?.snapshot?.(() => S);
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }</script>
 <script data-own>
+// A new version shows itself at once, but only from the home screen so nothing is interrupted.
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!document.getElementById('home').hidden && !document.querySelector('dialog')) location.reload(); }, { once: true });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { document.documentElement.dataset.offline = 'ready'; document.getElementById('saved').textContent = 'The game is saved on this iPad.'; }).catch(() => { });
 navigator.storage?.persist?.().catch(() => { });
 </script>
