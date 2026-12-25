@@ -1062,7 +1062,7 @@ const Weather = (() => {
 <script data-own>/* Reading aloud. A real recording wins if there is one; otherwise the device's own offline voice reads. */
 const LINES = [['hello', 'When a game starts', 'Pull up a chair! Let us play some chess.'], ['turn', 'When it is their turn', 'Your turn. Take your time.'], ['take', 'When you capture something', 'I will take that, thank you!'], ['ouch', 'When they capture something of yours', 'Oh! You got me.'], ['check', 'When you say check', 'Check! Look after your king.'], ['oops', 'Before a big mistake', 'Hmm, hold on. Have another look.'], ['gift', 'When they solve a present', 'You solved it! Go and look at your tree.'], ['win', 'When they beat you', 'Checkmate! I could not be prouder.'], ['lose', 'When you win', 'Good game! Shall we look at it together?'], ['letter', 'Your letter, read by you', 'Read your whole letter, up to three minutes.']];
 const Voice = (() => {
-  let clips = {}, db = null, id = '', src = null, onTalk = () => { }, token = 0;
+  let clips = {}, db = null, id = '', src = null, onTalk = () => { }, token = 0, over = null;
   const synth = window.speechSynthesis;
   const tx = (mode, f) => new Promise(r => { if (!db) return r(null); try { const q = f(db.transaction('clips', mode).objectStore('clips')); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } });
   const list = () => (synth ? synth.getVoices() : []).filter(v => /^en/i.test(v.lang) && v.localService);
@@ -1089,15 +1089,25 @@ const Voice = (() => {
     async keep(k, v) { if (v) clips[k] = v; else delete clips[k]; await tx('readwrite', s => v ? s.put(v, id + k) : s.delete(id + k)); },
     /* Songs stay on this device: they are never put in a gift file or a voice file. */
     async song(k, v) { if (v) Music.own[k] = v; else delete Music.own[k]; return db ? await tx('readwrite', s => v ? s.put(v, id + 'song:' + k) : s.delete(id + 'song:' + k)) !== null || !v : false; },
-    hush() { token++; synth?.cancel(); try { src?.stop(); } catch { } src = null; onTalk(false); },
+    hush() { token++; synth?.cancel(); try { src?.stop(); } catch { } src = null; onTalk(false); over?.(false); },
+    /* Resolves true when a line was said to the end, false when it was cut off. A stuck voice is given up on. */
+    line(start) { return new Promise(r => { let t; const end = ok => { if (over !== end) return; over = null; clearTimeout(t); if (ok) onTalk(false); r(ok); }; over = end; start(end, ms => { clearTimeout(t); t = setTimeout(end, ms, true); }); }); },
+    /* Where the talking starts and stops, because there is a pause around the Record and Stop taps. */
+    edges(b) {
+      const d = b.getChannelData(0), w = Math.round(b.sampleRate / 20); let a = -1, z = 0;
+      for (let i = 0; i + w <= d.length; i += w) { let s = 0; for (let j = i; j < i + w; j++) s += d[j] * d[j]; if (Math.sqrt(s / w) > .012) { if (a < 0) a = i; z = i + w; } }
+      if (a < 0) return [0, b.duration];
+      a = Math.max(0, a / b.sampleRate - .15); return [a, Math.min(b.duration, z / b.sampleRate + .3) - a];
+    },
     async play(ac, k) { // resolves when the recording ends
       this.hush(); const t = token, b = await new Promise((ok, no) => ac.decodeAudioData(bytes(clips[k]), ok, no)); if (t !== token) return false;
-      return new Promise(r => { src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.onended = () => { if (t === token) onTalk(false); r(t === token); }; onTalk(true); src.start(); });
+      const [at, len] = this.edges(b);
+      return this.line((end, within) => { src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.onended = () => end(true); onTalk(true); src.start(0, at, len); within(len * 1000 + 800); });
     },
     read(text, want) {
-      this.hush(); const v = choose(want); if (!v) return false;
+      this.hush(); const v = choose(want); if (!v) return Promise.resolve(true);
       const t = token, u = new SpeechSynthesisUtterance(text.replace(/\b([a-h])([1-8])\b/g, (_, a, b) => a.toUpperCase() + ' ' + b).replace(/\u2026/g, '. '));
-      u.voice = v; u.lang = v.lang; u.rate = .95; u.pitch = .85; u.onstart = () => t === token && onTalk(true); u.onend = u.onerror = () => t === token && onTalk(false); synth.speak(u); return true;
+      u.voice = v; u.lang = v.lang; u.rate = .95; u.pitch = .85; return this.line((end, within) => { u.onstart = () => { if (t === token && over) { onTalk(true); within(2000 + 110 * text.length); } }; u.onend = u.onerror = () => end(true); within(1500); synth.speak(u); });
     }
   };
 })();</script>
@@ -1175,15 +1185,23 @@ function tune() { try { if (S.music && !S.mute && !doc.hidden && !recording) Mus
 let recording = null;
 Voice.talk = on => { talking = on; doc.documentElement.classList.toggle('talking', on); try { duck(); } catch { } };
 /* clip: which recording fits. extra: also read the words after the recording, because they matter. */
-async function speak(text, clip, extra) {
+let line = 0, saying = null; // saying: settles when the line is over, true if it was finished
+async function speak(text, clip, extra, polite) {
+  const id = ++line;
   if (!S.voice || S.mute || recording) return Voice.hush();
-  try {
-    if (Voice.clips[clip]) {
-      if (clip === 'turn' && Math.random() > .4) return Voice.hush();
-      const done = await Voice.play(audio(), clip); if (done && extra) Voice.read(text, S.voiceName); return;
-    }
-    Voice.read(text, S.voiceName);
-  } catch { Voice.hush(); }
+  if (polite && saying) { // let him finish his sentence first. The newest line waits its turn, a small one is left to the speech bubble
+    if (clip === 'ouch' || clip === 'turn') return;
+    while (saying) if (!await saying || id !== line) return;
+    if (!S.voice || S.mute || recording) return;
+  }
+  if (Voice.clips[clip] && clip === 'turn' && Math.random() > .4) return Voice.hush();
+  const now = saying = (async () => {
+    try {
+      if (!Voice.clips[clip]) return await Voice.read(text, S.voiceName);
+      const done = await Voice.play(audio(), clip); return done && extra ? await Voice.read(text, S.voiceName) : done;
+    } catch { Voice.hush(); return false; }
+  })();
+  await now; if (saying === now) saying = null;
 }
 /* One button for silence. The separate switches in Settings are left as they were. */
 function mute(on) {
@@ -1467,17 +1485,19 @@ const solo = () => S.game.mode === 'grandpa';
 const yours = () => !solo() || g.side === S.game.color;
 const sideName = side => { const n = S.game.names; return n[side >> 3]; };
 function say(text, mood = 'happy', buttons = [], clip = '', mute) {
-  if (!mute) speak(gp(text), clip, clip === 'oops');
+  if (mute) line++; else speak(gp(text), clip, clip === 'oops', true);
   $('face').innerHTML = grandpa(mood); $('says').textContent = gp(text);
   $('acts').innerHTML = buttons.map(([v, t], i) => `<button class="btn small ${i ? 'white' : ''}" data-act="${v}">${esc(t)}</button>`).join('');
 }
+/* An answer to a button may cut him off. Nothing else does. */
+const cut = (...a) => { Voice.hush(); saying = null; say(...a); };
 function begin(o) {
   S.game = { mode: 'grandpa', color: 0, level: 0, moves: [], ...o };
   if (!S.game.names) { const n = solo() ? [me().name, from()] : [me().name, 'Player 2']; S.game.names = S.game.color ? n.reverse() : n; }
   world(); boot(true); save(); show('play');
 }
 function boot(enter) {
-  turn++; g = C.parse(S.game.fen || undefined); hist = []; seen = new Map([[C.key(g), 1]]); view = -1; over = ''; pending = null; hinted = null; busy = false;
+  Voice.hush(); saying = null; turn++; g = C.parse(S.game.fen || undefined); hist = []; seen = new Map([[C.key(g), 1]]); view = -1; over = ''; pending = null; hinted = null; busy = false;
   for (const x of S.game.moves) push(...(Array.isArray(x) ? x : [x]));
   judgeEnd(); paint(0, enter);
   if (S.game.tour >= 0 && !hist.length) say(TOUR[S.game.tour].say, 'happy', [], 'hello', false);
@@ -1569,6 +1589,7 @@ async function reply() {
   if (last?.cap) say(pick([`Oh! You got my ${NAMES[last.cap & 7]}.`, 'Ouch. Let me think.']), 'think', [], 'ouch');
   else say(lv ? pick(['Let me think\u2026', 'Hmm\u2026', 'Now where are my glasses\u2026']) : pick(['Zzz\u2026 oh! My turn?', 'Just resting my eyes\u2026', 'Hmm? I am awake.']), lv ? 'think' : 'sleep', [], '', true);
   const [m] = await Promise.all([brain({ job: 'think', fen: C.fen(g), level: lv, seen: seenList() }), wait(calm ? 300 : last?.cap ? 1700 : 1100)]);
+  while (saying && id === turn) await saying;
   if (id !== turn) return;
   busy = false; commit(m);
 }
@@ -1602,19 +1623,19 @@ $('acts').onclick = e => {
   const v = e.target.dataset?.act;
   if (!pending || !v) return;
   const p = pending; pending = null;
-  if (v === 'anyway') return commit(p.m, p.loss, p.best, true);
-  paint(); say('Good idea. Look again.');
+  if (v === 'anyway') { Voice.hush(); saying = null; return commit(p.m, p.loss, p.best, true); }
+  paint(); cut('Good idea. Look again.');
 };
 $('undo').onclick = () => {
   if (!hist.length) return;
   turn++; let n = hist.length;
   do n--; while (n > 0 && solo() && !hist[n].fen.includes(S.game.color ? ' b ' : ' w '));
-  S.game.moves = S.game.moves.slice(0, n); save(); boot(); say('No harm done. Try something else.');
+  S.game.moves = S.game.moves.slice(0, n); save(); boot(); cut('No harm done. Try something else.');
 };
 $('hint').onclick = async () => {
   const id = turn;
-  if (hinted && !hinted.twice) { hinted.twice = true; paint(); return say(`Try your ${the(g, C.from(hinted.m))} to ${C.name(C.to(hinted.m))}. ${reason(g, hinted.m)}`); }
-  busy = true; $('hint').disabled = true; say('Let me look over your shoulder\u2026', 'think');
+  if (hinted && !hinted.twice) { hinted.twice = true; paint(); return cut(`Try your ${the(g, C.from(hinted.m))} to ${C.name(C.to(hinted.m))}. ${reason(g, hinted.m)}`); }
+  busy = true; $('hint').disabled = true; cut('Let me look over your shoulder\u2026', 'think');
   const r = await brain({ job: 'hint', fen: C.fen(g), seen: seenList() });
   if (id !== turn) return;
   busy = false; hinted = { m: r.m }; paint(); say(`Have a look at your ${the(g, C.from(r.m))} on ${C.name(C.from(r.m))}. Press Hint again if you want to know where.`);
